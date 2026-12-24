@@ -36,10 +36,10 @@ button{background:#e8a020;font-weight:bold;color:#000}
 <button id="bHost">Создать</button><button id="bJoin">Войти</button><p id="net"></p>
 <p style="font-size:13px;opacity:.8">
 <b>Управление по типам техники:</b><br>
-Истребитель: WASD — руль, Shift/Ctrl — газ, Пробел — пушка, F (держать) — захват ракеты, G — тяжёлая бомба, C — ловушки<br>
-ПВО: Пробел (держать) — захват цели, отпустить — пуск<br>
+Истребитель: WASD — руль, Shift/Ctrl — газ, Пробел — пушка, F (держать) — захват, отпустить — пуск, G — тяжёлая, C — ловушки<br>
+ПВО: Пробел (держать) — захват → отпустить — пуск<br>
 Танк: WASD — руль, Пробел — снаряд<br>
-Баллистика: B — режим радара (клик по радару — цель), B — пуск<br>
+Баллистика: B — режим радара, клик по радару, B — пуск<br>
 Дрон FPV: Пробел — камикадзе<br>
 Пехота: E — сесть в технику рядом
 </p>
@@ -84,17 +84,17 @@ const BTN_SETS={
  car:[{k:'ShiftLeft',l:'⏫ Газ'},{k:'ControlLeft',l:'⏬ Тормоз'},{k:'KeyE',l:'🚪 Выйти'},{k:'KeyR',l:'🔄 База'}],
  man:[{k:'KeyE',l:'🚪 Сесть'},{k:'KeyR',l:'🔄 База'}],
 };
+const keys={};let jx=0,jy=0;
 function updateButtons(){
+ for(const k in keys)keys[k]=false;
  const btnsEl=$('btns');
- // очищаем зажатые кнопки старой панели
- for(const btn of btnsEl.querySelectorAll('button')){const k=btn.dataset.k;if(keys[k])keys[k]=false}
  btnsEl.innerHTML='';
  if(!me)return;
  const set=BTN_SETS[D[me.type].c]||BTN_SETS.jet;
  for(const b of set){
   const btn=document.createElement('button');
   btn.dataset.k=b.k;btn.textContent=b.l;
-  btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys[b.k]=true;tap(b.k)};
+  btn.onpointerdown=e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId)}catch(_){}keys[b.k]=true;tap(b.k)};
   btn.onpointerup=btn.onpointercancel=()=>{keys[b.k]=false};
   btnsEl.appendChild(btn);
  }
@@ -121,21 +121,19 @@ function model(type){
  g.rotation.order='YXZ';return g;
 }
 
-// ===== Состояние =====
 let ac=null,units=[],shots=[],me=null,team=0,mode='war',pick='su57',score=[0,0];
 let flying=false,botsOn=true,deadT=0,msgT=0,peer=null,conns=[],isHost=false,netT=0,uid=1,samList=[];
 let lock={target:null,progress:0,confirmed:false,startTime:0};
 let ballAim={active:false,target:null};
 let fWasDown=false;
-let civ=null,civState='approach',civMsgT=0;
+let civ=null,civState='approach',civMsgT=0,civReported=false;
 const myId=Math.random().toString(36).slice(2,7),fx=[];
 const builds=[],cities=[],npcs=[];
 const lockBoxGeo=new THREE.BoxGeometry(1,1,1);
-const lockBoxMat=new THREE.MeshBasicMaterial({color:0xffaa00,wireframe:true,transparent:true,opacity:.9});
+const lockBoxMat=new THREE.MeshBasicMaterial({color:0xffaa00,wireframe:true,transparent:true,opacity:.9,depthTest:false});
 const lockBox=new THREE.Mesh(lockBoxGeo,lockBoxMat);
-lockBox.visible=false;scene.add(lockBox);
+lockBox.visible=false;lockBox.renderOrder=999;scene.add(lockBox);
 
-// ===== Звук =====
 function sfx(freq,dur,vol,type='sine'){
  if(!ac)return;
  try{
@@ -158,7 +156,6 @@ function sfxBoom(vol){
   src.connect(f);f.connect(g);g.connect(ac.destination);src.start();
  }catch(e){}
 }
-
 const say=(t,s=3)=>{$('msg').textContent=t;msgT=s};
 function spark(p,c,size,v,life,grav=0){
  const m=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:c}));
@@ -166,22 +163,19 @@ function spark(p,c,size,v,life,grav=0){
 }
 function explode(p,scale=1){spark(p,0xff8a00,6*scale,V(),.2);sfxBoom(.4*scale)}
 
-// ===== Мир: 5 городов с территориями =====
+// ===== Мир: 5 государств =====
 let seed=7;const sr=()=>(seed=(seed*16807)%2147483647)/2147483647;
 function makeCity(name,cx,cz,teamIdx,radius=280){
  const c={name,x:cx,z:cz,team:teamIdx,builds:[],npcs:[]};
  part(scene,teamIdx?0x8a8050:0x4d6b3a,[420,.3,420],[cx,.05,cz]);
- // территория-граница
  const pts=[];
  for(let i=0;i<=64;i++){const a=i/64*Math.PI*2;pts.push(V(cx+Math.cos(a)*radius,.9,cz+Math.sin(a)*radius))}
  const bg=new THREE.BufferGeometry().setFromPoints(pts);
  scene.add(new THREE.Line(bg,new THREE.LineBasicMaterial({color:teamIdx?0xffcc00:0xff3333})));
- // дороги
  for(let i=-3;i<=3;i++){
   part(scene,0x3a3a3a,[5,.35,320],[cx+i*50,.1,cz]);
   part(scene,0x3a3a3a,[320,.35,5],[cx,.15,cz+i*50]);
  }
- // здания
  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
   if(i===0&&j===0)continue;
   if(Math.random()<.35)continue;
@@ -189,12 +183,10 @@ function makeCity(name,cx,cz,teamIdx,radius=280){
   const bx=cx+i*50+(Math.random()-.5)*8,bz=cz+j*50+(Math.random()-.5)*8;
   const col=[0xffd9b0,0xc8d8e8,0xe8b0a0,0xd0d0c0,0xa8b8c8][Math.floor(Math.random()*5)];
   const m=part(scene,col,[w,h,d],[bx,h/2,bz]);
-  // крыша
   part(scene,0x555555,[w+1,.4,d+1],[bx,h,bz]);
   const b={x:bx,z:bz,w,d,h,m,hp:120,alive:true,city:c};
   c.builds.push(b);builds.push(b);
  }
- // НПС
  for(let i=0;i<(MOB?6:12);i++){
   const g=new THREE.Group();
   part(g,0x334455,[.4,1.2,.4],[0,.6,0]);
@@ -209,17 +201,14 @@ function makeCity(name,cx,cz,teamIdx,radius=280){
 }
 function buildWorld(){
  part(scene,0x5d8a45,[8000,1,8000],[0,-.5,0]);
- // 5 государств: 3 красных + 2 жёлтых
  makeCity('Красный-Север',-900,1300,0);
  makeCity('Красный-Центр',0,1400,0);
  makeCity('Красный-Восток',900,1300,0);
  makeCity('Жёлтый-Запад',-800,-1300,1);
  makeCity('Жёлтый-Восток',800,-1300,1);
- // общая линия границы
  for(let x=-3000;x<=3000;x+=200){
   part(scene,x%400===0?0xff3333:0xffcc00,[180,.4,4],[x,.35,0]);
  }
- // лес
  for(let i=0;i<(MOB?80:200);i++){
   const x=R(-3000,3000),z=R(-3000,3000);
   if(cities.some(c=>Math.hypot(c.x-x,c.z-z)<250))continue;
@@ -250,17 +239,28 @@ function setup(){
   addUnit(t?'f16':'su35',t,V(s*480,2,s*800));
  }
  if(mode==='intercept'){
-  civ=addUnit('airliner',2,V(team?-2500:2500,R(200,300),team?2500:-2500),'none',team?Math.PI:0);
-  civ.civilian=true;civ.v=D.airliner.sp*.8;
-  civState='approach';
-  say('📡 Гражданский борт приближается к границе',5);
+  const cx=R(-100,100);
+  const cz=team?800:-800;
+  const cy=260;
+  // ГРАЖДАНСКИЙ ЛЕТИТ К ИГРОКУ
+  const cyaw=team?0:Math.PI;
+  civ=addUnit('airliner',2,V(cx,cy,cz),'none',cyaw);
+  civ.civilian=true;civ.v=D.airliner.sp*1.1;
+  civState='approach';civReported=false;
+  say('📡 Гражданский борт приближается к границе. Летите к нему!',5);
  }
 }
 function spawnMe(){
  const d=D[pick],s=team?-1:1,fly=['jet','sdrone','fpv'].includes(d.c);
- me=addUnit(pick,team,V(R(-150,150),fly?(d.c==='fpv'?40:180):0,s*1000),'player');
+ const px=R(-150,150);
+ me=addUnit(pick,team,V(px,fly?(d.c==='fpv'?40:180):0,s*1000),'player');
+ if(!units.some(u=>u.spare)){
+  const spare=fly?addUnit(team?'leo':'t90',team,V(px-40,0,s*1000),'none'):addUnit(team?'f16':'su57',team,V(px-40,2,s*1000),'none');
+  spare.spare=true;
+ }
  updateButtons();
  lock={target:null,progress:0,confirmed:false,startTime:0};
+ fWasDown=false;ballAim.active=false;radarEl.classList.remove('aiming');
 }
 function bot(){}
 function aiStep(){}
@@ -313,10 +313,12 @@ function hurt(u,n){
  if((c==='jet'||c==='sdrone'||c==='airliner')&&u.p.y>15&&!u.falling){
   u.falling=true;u.alive=false;u.spin={x:R(-3,3),y:R(-2,2),z:R(-3,3)};u.fallSpeed=0;
   if(u===me){say('💥 Самолёт подбит!');deadT=4;sfxBoom(.8)}else sfxBoom(.5);
+  if(u===civ&&mode==='intercept'&&!civReported){civReported=true;say('✅ Нарушитель сбит!',5)}
   return;
  }
  u.alive=false;explode(u.p.clone().add(V(0,2,0)),1.5);remove(u);
  if(u===me){say('💥 Техника уничтожена');deadT=3}
+ if(u===civ&&mode==='intercept'&&!civReported){civReported=true;say('✅ Нарушитель сбит!',5)}
  sfxBoom(.6);
 }
 function wreck(b,sync=true){
@@ -335,44 +337,42 @@ function detonate(s,p){
 }
 function credit(u,s){const was=u.alive;damage(u,s.dmg);if(was&&!u.alive)score[s.team]+=10}
 
-// ===== Ввод =====
-const keys={};let jx=0,jy=0;
 onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(flying)e.preventDefault();keys[e.code]=true;if(!e.repeat)tap(e.code)};
 onkeyup=e=>keys[e.code]=false;
 const radarEl=$('radar');
 radarEl.onpointerdown=e=>{
- if(!ballAim.active)return;
+ if(!ballAim.active||!me)return;
  e.preventDefault();
  const r=radarEl.getBoundingClientRect();
  const px=(e.clientX-r.left-65)/65, pz=(e.clientY-r.top-65)/65;
- const wx=me.p.x+px*1000, wz=me.p.z+pz*1000;
- ballAim.target={x:wx,z:wz};
+ ballAim.target={x:me.p.x+px*1000,z:me.p.z+pz*1000};
  say('Цель выбрана — нажмите 📡 Радар/Пуск');sfx(1000,.1,.2);
 };
 const joy=$('joy');
 function jmove(e){const r=joy.getBoundingClientRect();jx=clamp((e.clientX-r.left-65)/50,-1,1);jy=clamp((e.clientY-r.top-65)/50,-1,1)}
-joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);jmove(e)};
+joy.onpointerdown=e=>{try{joy.setPointerCapture(e.pointerId)}catch(_){}jmove(e)};
 joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))jmove(e)};
 joy.onpointerup=joy.onpointercancel=()=>jx=jy=0;
 function tap(k){
  if(!flying)return;
- if(k==='KeyR'){if(me.alive)me.type==='man'?remove(me):me.ctrl='none';deadT=0;spawnMe();return}
- if(!me.alive)return;
+ if(k==='KeyR'){if(me&&me.alive)me.type==='man'?remove(me):me.ctrl='none';deadT=0;spawnMe();return}
+ if(!me||!me.alive)return;
  if(k==='KeyE'){
   if(me.type==='man'){
    const v=units.find(u=>u!==me&&u.ctrl==='none'&&u.team===me.team&&u.p.distanceTo(me.p)<30);
    if(v){remove(me);me=v;me.ctrl='player';updateButtons();
-    lock={target:null,progress:0,confirmed:false,startTime:0};
+    lock={target:null,progress:0,confirmed:false,startTime:0};fWasDown=false;
     say('В технике: '+D[me.type].n,2);
    }else say('Подойдите ближе к своей технике');
   }else if(me.p.y<10){
    me.ctrl='none';
    me=addUnit('man',me.team,me.p.clone().add(V(8,0,0)),'player',me.yaw);
    updateButtons();
-   lock={target:null,progress:0,confirmed:false,startTime:0};
+   lock={target:null,progress:0,confirmed:false,startTime:0};fWasDown=false;
+   ballAim.active=false;radarEl.classList.remove('aiming');
   }
  }
- if(k==='KeyB'&&D[me.type].c==='bal'){
+ if(k==='KeyB'&&me&&D[me.type].c==='bal'){
   if(!ballAim.active){
    ballAim.active=true;ballAim.target=null;radarEl.classList.add('aiming');
    say('Кликните по радару для выбора цели');sfx(800,.1,.2);
@@ -419,7 +419,6 @@ function kamikaze(u){
  u.alive=false;remove(u);if(u===me)deadT=2;
 }
 
-// ===== Оружие с системой захвата =====
 function weapons(u,dt){
  const c=D[u.type].c,f=fwd(u),jet=c==='jet'||c==='sdrone';
  const nose=u.p.clone().add(V(0,jet?0:3.5,0)).addScaledVector(f,10);
@@ -430,13 +429,14 @@ function weapons(u,dt){
    if(!lock.target||!lock.target.alive){
     const t=findTarget(u,800,-1,o=>o.kind?true:air(o)&&o.p.y>5);
     if(t){lock.target=t;lock.progress=0;lock.confirmed=false;lock.startTime=performance.now()}
+    else{lock.target=null;lock.progress=0;lock.confirmed=false}
    }
    if(lock.target&&lock.progress<1){
     lock.progress=Math.min(1,lock.progress+dt*0.7);
     if(lock.progress>=1&&!lock.confirmed){lock.confirmed=true;say('🎯 Захвачено! Отпустите Огонь для пуска',2.5);sfx(1400,.3,.3)}
    }
   }else{
-   if(lock.confirmed&&lock.target&&u.mis>0&&u.cd<=0){
+   if(lock.confirmed&&lock.target&&lock.target.alive&&u.mis>0&&u.cd<=0){
     u.mis--;u.cd=1;
     shoot('sam',nose,lock.target.p.clone().sub(nose).normalize().multiplyScalar(200),u.team,lock.target,{pk:.85});
     sfx(300,.4,.4,'sawtooth');
@@ -447,36 +447,29 @@ function weapons(u,dt){
  }
  if(c==='bal')return;
 
- // обычное оружие
  if(keys.Space&&u.cd<=0){
   if(c==='fpv')return kamikaze(u);
   if(c==='tank'){u.cd=2;shoot('shell',nose,f.clone().multiplyScalar(260).add(V(0,8,0)),u.team);sfx(150,.3,.4,'sawtooth')}
   else if(c!=='bal'){u.cd=.1;shoot('bullet',nose,f.clone().multiplyScalar(500+u.v),u.team);sfx(200,.04,.15,'square')}
  }
 
- // истребитель: F (держать) = захват, отпустить = пуск; короткое нажатие = пуск без захвата
  if(jet){
-  if(keys.KeyF){
-   if(!lock.target||!lock.target.alive){
-    const t=findTarget(u,900,.75,o=>o.kind?true:air(o)&&o.p.y>5);
-    if(t){lock.target=t;lock.progress=0;lock.confirmed=false;lock.startTime=performance.now()}
-    else if(!fWasDown){say('Нет цели в конусе захвата',1.5)}
-   }
-   if(lock.target&&lock.progress<1){
-    lock.progress=Math.min(1,lock.progress+dt*0.9);
-    if(lock.progress>=1&&!lock.confirmed){lock.confirmed=true;say('🎯 Ракета захватила цель');sfx(1400,.2,.3)}
-   }
+  if(keys.KeyF&&!fWasDown){
+   const t=findTarget(u,900,.75,o=>o.kind?true:air(o)&&o.p.y>5);
+   if(t){lock.target=t;lock.progress=0;lock.confirmed=false;lock.startTime=performance.now()}
+   else{lock.target=null;lock.progress=0;lock.confirmed=false;say('Нет цели в конусе захвата',1.2)}
+  }
+  if(keys.KeyF&&lock.target&&lock.target.alive&&lock.progress<1){
+   lock.progress=Math.min(1,lock.progress+dt*0.9);
+   if(lock.progress>=1&&!lock.confirmed){lock.confirmed=true;say('🎯 Ракета захватила цель',1.5);sfx(1400,.2,.3)}
   }
   if(!keys.KeyF&&fWasDown){
    if(u.mis>0&&u.mcd<=0){
-    const held=performance.now()-(lock.startTime||0);
-    if(lock.confirmed||held<250||!lock.target){
-     u.mis--;u.mcd=1;
-     shoot('missile',nose,f.clone().multiplyScalar(200),u.team,lock.target);
-     sfx(300,.4,.4,'sawtooth');
-    }else{
-     say('Захват не завершён — ракета не пущена',1.5);
-    }
+    u.mis--;u.mcd=1;
+    const guided=lock.confirmed&&lock.target&&lock.target.alive?lock.target:null;
+    shoot('missile',nose,f.clone().multiplyScalar(200),u.team,guided);
+    sfx(300,.4,.4,'sawtooth');
+    say(guided?'🚀 Ракета с захватом':'🚀 Ракета без захвата',1.2);
    }
    lock={target:null,progress:0,confirmed:false,startTime:0};
   }
@@ -490,7 +483,6 @@ function weapons(u,dt){
  if(keys.KeyC&&jet&&u.fl>0&&u.fcd<=0){u.fl-=3;u.fcd=1;decoy(u);send({t:'fl'})}
 }
 
-// ===== Снаряды =====
 const line=new THREE.Line3(),near=V();
 function updateShots(dt){
  for(const s of shots){
@@ -525,7 +517,6 @@ function updateShots(dt){
  shots=shots.filter(s=>s.alive);
 }
 
-// ===== Мультиплеер =====
 function send(o,skip){o.id=o.id||myId;for(const c of conns)if(c!==skip&&c.open)c.send(o)}
 const remote=id=>units.find(u=>u.peer===id);
 function onData(o,c){
@@ -543,7 +534,7 @@ function onData(o,c){
   const tg=o.tg===myId?me:o.tg?remote(o.tg):null;
   shoot(o.kind,V(...o.p),V(...o.v),o.team,tg,{remote:true,sid:o.sid,from:o.from&&V(...o.from),to:o.to&&V(...o.to),k:0});
  }
- if(o.t==='h'&&o.to===myId&&me.alive)hurt(me,o.n);
+ if(o.t==='h'&&o.to===myId&&me&&me.alive)hurt(me,o.n);
  if(o.t==='sh'&&samList[o.i])hurt(samList[o.i],o.n);
  if(o.t==='x'){const s=shots.find(s=>s.sid===o.sid);if(s){explode(s.p,1.5);endShot(s)}}
  if(o.t==='b'&&builds[o.i])wreck(builds[o.i],false);
@@ -581,7 +572,6 @@ function start(){
 $('bWar').onclick=()=>{if(peer){peer.destroy();peer=null;conns=[]}start()};
 $('bHost').onclick=()=>net(true);$('bJoin').onclick=()=>net(false);
 
-// ===== HUD + Прицеливание =====
 const rc=$('radar').getContext('2d');
 function projectToScreen(p){
  const v=p.clone().project(cam);
@@ -600,12 +590,10 @@ function drawTargetBracket(t,progress,confirmed){
  aimCtx.moveTo(s.x-half,s.y+half-cornerLen);aimCtx.lineTo(s.x-half,s.y+half);aimCtx.lineTo(s.x-half+cornerLen,s.y+half);
  aimCtx.moveTo(s.x+half-cornerLen,s.y+half);aimCtx.lineTo(s.x+half,s.y+half);aimCtx.lineTo(s.x+half,s.y+half-cornerLen);
  aimCtx.stroke();
- // прогресс-кольцо
  if(progress>0&&progress<1){
   aimCtx.strokeStyle='#ffaa00';aimCtx.lineWidth=3;
   aimCtx.beginPath();aimCtx.arc(s.x,s.y+half+22,12,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);aimCtx.stroke();
  }
- // дистанция
  const dist=Math.round(t.p.distanceTo(me.p));
  aimCtx.fillStyle=confirmed?'#ff3333':'#ffaa00';
  aimCtx.font='14px Arial';aimCtx.textAlign='center';
@@ -667,10 +655,14 @@ function hud(){
   const pct=Math.round(lock.progress*100);
   lockTxt=lock.confirmed?'\n🎯 ЗАХВАЧЕНО':`\n🔒 Захват: ${pct}%`;
  }
+ let interceptTxt='';
+ if(mode==='intercept'&&civ&&civ.alive){
+  interceptTxt='\n📡 Нарушитель: '+Math.round(civ.p.distanceTo(me.p))+' м';
+ }
  $('hud').textContent=
   `${D[me.type].n}\n❤ ${Math.max(0,Math.round(me.hp))}  ⚡ ${Math.round(me.v*5)} км/ч  ⬆ ${Math.round(me.p.y)} м\n`+
   `🚀 ${me.mis}  ☄️ ${me.heavy}  ✨ ${me.fl}\n`+
-  `🔴 ${score[0]} : ${score[1]} 🟡`+(peer?'\n👥 1':'')+lockTxt+
+  `🔴 ${score[0]} : ${score[1]} 🟡`+(peer?'\n👥 1':'')+lockTxt+interceptTxt+
   (ballAim.active?'\n🎯 Наведите на радаре':'');
 }
 function updateLockBox(dt){
@@ -686,7 +678,6 @@ function updateLockBox(dt){
  }
 }
 
-// ===== Цикл =====
 let last=performance.now();
 function loop(now){
  requestAnimationFrame(loop);
@@ -712,21 +703,25 @@ function loop(now){
    }else if(u.ctrl==='remote'){u.p.lerp(u.goal,Math.min(1,dt*10));if(now-u.seen>5000)remove(u)}
    else if(u.ctrl==='ai'){aiStep(u,dt);if(u.alive)crash(u)}
    else if(u.civilian){
-    u.v=D.airliner.sp*.8;u.m.rotation.set(0,u.yaw,0);
-    u.p.addScaledVector(fwd(u),u.v*dt);u.p.y+=(220-u.p.y)*dt*.5;
-    if(civState==='agree'){u.yaw+=dt*.4;u.m.rotation.z=Math.sin(performance.now()/150)*.5}
+    const speed=D.airliner.sp*1.1;
+    u.v=speed;
+    const roll=civState==='agree'?Math.sin(performance.now()/150)*.5:0;
+    u.m.rotation.set(0,u.yaw,roll);
+    u.p.addScaledVector(fwd(u),u.v*dt);
+    u.p.y+=(260-u.p.y)*dt*.5;
+    if(civState==='agree'){u.yaw+=dt*.4}
    }
    if(u.alive&&D[u.type].c==='sam')samAI(u,dt);
   }
   updateShots(dt);
   updateLockBox(dt);
   if(deadT>0){deadT-=dt;if(deadT<=0)spawnMe()}
-  // Перехват
   if(mode==='intercept'&&civ&&civ.alive&&me&&me.alive&&D[me.type].c==='jet'){
    const d=civ.p.distanceTo(me.p);
-   if(d<700&&civState==='approach'){
-    civState='warned';civMsgT=5;
-    say('📻 "'+D[me.type].n+'": Вы приближаетесь к границе! Развернитесь или будете уничтожены!',5);
+   if(d<1000&&civState==='approach'){
+    civState='warned';civMsgT=4;
+    const names=['Красной Федерации','Жёлтого Союза'];
+    say(`📻 "${D[me.type].n}": Вы приближаетесь к границе ${names[team]}! Развернитесь или будете уничтожены!`,5);
     sfx(900,.3,.3,'triangle');
    }
    if(civMsgT>0){
@@ -739,7 +734,6 @@ function loop(now){
     }
    }
   }
-  // НПС
   for(const c of cities)for(const n of c.npcs){
    n.x+=Math.sin(n.ang)*n.sp*dt;n.z+=Math.cos(n.ang)*n.sp*dt;
    if(Math.hypot(n.x-c.cx,n.z-c.cz)>n.r)n.ang+=Math.PI*.5;
