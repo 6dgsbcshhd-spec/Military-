@@ -3,8 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Воздушная граница</title>
 <script type="text/plain" id="mods">
-// mods.js — модели, умные боты, сеть, эффекты
-document.head.insertAdjacentHTML('beforeend','<style>@media(max-height:500px){#sand{top:8px;left:230px;width:290px}#sand>*{float:left}}</style>');
+// mods.js — детальные модели, боты, сеть
 (()=>{
 const P=Math.PI/2, cache={}, pm={};
 const mat=(c,s=30)=>pm[c+'_'+s]||(pm[c+'_'+s]=new THREE.MeshPhongMaterial({color:c,shininess:s,side:THREE.DoubleSide}));
@@ -19,73 +18,123 @@ function wing(g,c,half,th,y){
  const s=new THREE.Shape();all.forEach((a,i)=>i?s.lineTo(...a):s.moveTo(...a));
  mesh(g,new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:false}),mat(c,50),[0,y,0],[-P,0,0]);
 }
+// ===== ДЕТАЛЬНЫЙ ИСТРЕБИТЕЛЬ =====
 function jet(g,type,d){
- const ru=d.t===0, twin=type!=='f16'&&type!=='f35';
+ const ru=d.t===0,twin=type!=='f16'&&type!=='f35';
  const c={su57:0x5d7188,su35:0x6f8fae,f35:0x60666e,f16:0x8b949c}[type]||(ru?0x55606c:0x777f88);
- const dark=0x2c333c, mark=ru?0xd22222:0xf2c200;
- body(g,c,[[0,-6.5],[1,-6],[1.3,-2],[1.25,3],[.95,7],[.5,9.5],[0,11]]);
- wing(g,c,[[0,4],[1.8,2],[8.5,-2.8],[8.5,-4.4],[1.5,-3.6],[0,-4]],.25,-.1);
- wing(g,c,[[0,-3.5],[4.6,-6.4],[4.6,-7.6],[1,-7],[0,-7]],.18,0);
- if(type==='su35')wing(g,c,[[0,5.5],[3.6,3.4],[3.6,2.6],[0,3]],.15,.35);
- ball(g,0x1a2a44,[.75,.7,2.3],[0,1,-3.6],150);
- for(const x of twin?[-1.25,1.25]:[0]){
-  body(g,dark,[[.75,-7.6],[.95,-5],[.9,0],[0,1]],[x,-.35,0]);
-  mesh(g,new THREE.CircleGeometry(.62,16),glow,[x,-.35,7.65]);
-  mesh(g,new THREE.ConeGeometry(.5,3.5,12),new THREE.MeshBasicMaterial({color:0x66aaff,transparent:true,opacity:.6}),[x,-.35,9.4],[P,0,0]).name='flame';
-  if(twin)box(g,dark,[.9,.8,3],[x,-.6,-1.5]);
- }
- for(const x of type==='f16'?[0]:[-1.6,1.6]){
-  const f=new THREE.Group();f.position.set(x,.8,4.6);f.rotation.z=-x*.22;g.add(f);
-  box(f,c,[.18,3,2.2],[0,1.4,.3],[-.35,0,0]);box(f,mark,[.22,.8,.8],[0,2,.6]);
- }
- for(const x of [-6.8,-4.6,4.6,6.8]){
-  box(g,dark,[.15,.5,1.6],[x,-.35,1.4]);
-  cyl(g,0xeeeeee,.22,.22,3.4,[x,-.75,1.2],[P,0,0],8);
-  mesh(g,new THREE.ConeGeometry(.22,.8,8),mat(0xcc3333),[x,-.75,-.9],[-P,0,0]);
- }
- for(const x of [-5.5,5.5])cyl(g,mark,.9,.9,.05,[x,.2,1.6]);
- cyl(g,0x222222,.06,.06,2.5,[0,0,-11.8],[P,0,0],6);
-}
-function airliner(g,type,d){
- const c=type==='miltrans'?0x6a6e5a:0xf0f0f8, stripe=type==='miltrans'?0x4a5a3a:0x2255aa;
- // фюзеляж
- body(g,c,[[0,-14],[2.5,-13],[3.5,-10],[3.8,-2],[3.8,6],[3,10],[1.5,13],[0,14]]);
- // кабина
- ball(g,0x223344,[1.2,1,2.2],[0,2.6,-11.5],150);
+ const dark=0x2c333c,mark=ru?0xd22222:0xf2c200;
+ // фюзеляж (плавные обводы)
+ body(g,c,[[0,-7.5],[.4,-7],[.85,-6],[1.15,-4],[1.3,-1],[1.3,2],[1.1,5],[.8,8],[.5,10.5],[.25,11.8],[0,12.5]]);
+ // носовой обтекатель
+ body(g,0x3a3f48,[[0,-8],[.35,-7.5],[.55,-7],[.65,-6.5],[.65,-6]]);
+ // фонарь кабины
+ ball(g,0x1a2a44,[.72,.7,2.3],[0,.95,-3.8],200);
+ box(g,dark,[.1,.8,.08],[0,.95,-2.5]);
+ box(g,dark,[.1,.8,.08],[0,.95,-5.2]);
+ ball(g,0x2a2a2a,[.28,.28,.28],[0,.85,-3.8]);
  // крылья
- wing(g,c,[[0,2],[7,0],[22,-4],[22,-5.5],[6,-3],[0,-4]],.4,-.2);
- // хвост
- wing(g,c,[[0,-12],[5,-14],[5,-15.5],[0,-15]],.25,.2);
- wing(g,c,[[0,-13],[1.2,-16],[0,-17]],.2,3.5);
+ wing(g,c,[[0,4.5],[1.5,3],[3,2],[5.5,.5],[8.5,-2],[9,-3],[8.5,-4.2],[5,-3.3],[2,-3.8],[0,-4.8]],.3,-.15);
+ box(g,dark,[.1,.4,1],[2,.1,1.5]);
+ // горизонтальное оперение
+ wing(g,c,[[0,-5],[2,-6.5],[4.2,-9],[4.2,-10.2],[1.5,-9.8],[0,-9.5]],.22,.05);
+ // вертикальные кили
+ const tp=twin?[[-.5,.35],[.5,-.35]]:[[0,0]];
+ for(const [tx,tz] of tp){
+  const tail=new THREE.Group();tail.position.set(tx,1.6,-7);tail.rotation.z=tz;g.add(tail);
+  const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.3,0);s.lineTo(1.9,3.6);s.lineTo(1.6,4.6);s.lineTo(0,4.2);
+  mesh(tail,new THREE.ExtrudeGeometry(s,{depth:.15,bevelEnabled:false}),mat(c,50),[0,0,0],[0,Math.PI/2,0]);
+  box(tail,0xff3333,[.1,.1,.1],[-.1,4.5,0]);
+ }
  // двигатели
- for(const x of [-8,-12,8,12]){cyl(g,0x444444,1.4,1.2,4,[x,-1,-2],[P,0,0],14);mesh(g,new THREE.CircleGeometry(.9,12),glow,[x,-1,-4.1])}
- // полосы
- box(g,stripe,[7.7,.4,20],[0,-.5,0]);
- box(g,stripe,[7.7,.4,6],[0,1.5,-9]);
- // шасси
- for(const x of [-3,3]){cyl(g,0x222222,.15,.15,2,[x,-2,2],null,6);cyl(g,0x111111,.6,.6,.3,[x,-3.2,2],[0,0,P],10)}
+ const eng=twin?[-1.3,1.3]:[0];
+ for(const x of eng){
+  body(g,dark,[[.9,-2],[.95,-1],[.9,2],[.8,4],[.75,5]],[x,-.35,0]);
+  cyl(g,0x1a1a1a,.85,.85,.3,[x,-.35,-2.2],[P,0,0],16);
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2;box(g,0x2a2a2a,[.15,.5,.6],[x+Math.cos(a)*.75,-.35+Math.sin(a)*.75,5.8],[0,0,a])}
+  mesh(g,new THREE.CircleGeometry(.65,16),glow,[x,-.35,5.85]);
+  mesh(g,new THREE.ConeGeometry(.55,3.5,12),new THREE.MeshBasicMaterial({color:0x66aaff,transparent:true,opacity:.55}),[x,-.35,7.8],[P,0,0]).name='flame';
+  if(twin)box(g,0x1a1a1a,[.7,.5,2],[x*1.3,-.5,-1.5]);
+ }
+ // подвесное вооружение
+ const px=type==='f16'?[4.5,-4.5]:[4.5,4.5,-4.5,-4.5];
+ for(const x of px){
+  box(g,dark,[.12,.35,1.8],[x,-.75,.5]);
+  cyl(g,0xeeeeee,.16,.16,3.2,[x,-1.15,0],[P,0,0],10);
+  mesh(g,new THREE.ConeGeometry(.16,.65,8),mat(0xdddddd),[x,-1.15,-1.9],[-P,0,0]);
+  box(g,0xcc3333,[.5,.55,.08],[x,-1.15,-.4]);
+ }
+ // штанга ПВД
+ cyl(g,0x222222,.025,.025,1.8,[0,0,-8.8],[P,0,0],6);
+ box(g,0x222222,[.06,.5,.06],[0,1.3,-2]);
+ // панельные швы
+ box(g,0x2a2a2a,[2.5,.02,.05],[0,.9,0]);
+ box(g,0x2a2a2a,[2.5,.02,.05],[0,.9,3]);
+}
+// ===== ДЕТАЛЬНЫЙ ЛАЙНЕР / ТРАНСПОРТ =====
+function airliner(g,type,d){
+ const c=type==='miltrans'?0x6a6e5a:0xf0f0f8,stripe=type==='miltrans'?0x4a5a3a:0x2255aa;
+ body(g,c,[[0,-16],[1.5,-15.5],[2.8,-13],[3.5,-9],[3.7,-3],[3.7,3],[3.4,8],[2.5,12],[1.2,14],[0,15]]);
+ body(g,0x3a3f48,[[0,-17],[.8,-16.5],[1.5,-15.5],[1.8,-14]]);
+ wing(g,c,[[0,3],[3,1.5],[8,0],[18,-3],[21,-5],[21,-6.5],[8,-4.5],[3,-5],[0,-6]],.5,-.4);
+ wing(g,c,[[0,-12],[4,-14],[4,-15.5],[0,-15]],.3,.2);
+ const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.4,0);s.lineTo(2.2,4.5);s.lineTo(1.8,5.5);s.lineTo(0,4.8);
+ mesh(g,new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:false}),mat(c,40),[0,1.5,-13],[0,Math.PI/2,0]);
+ for(const x of [-8,-11,8,11]){
+  box(g,0x444444,[.4,.6,3],[x,-1.5,-1]);
+  cyl(g,0x444444,1.3,1.2,4.5,[x,-1.8,-2],[P,0,0],14);
+  cyl(g,0x222222,1.35,1.35,.3,[x,-1.8,-4.3],[P,0,0],14);
+  mesh(g,new THREE.CircleGeometry(.9,12),glow,[x,-1.8,.3]);
+ }
+ box(g,stripe,[7.5,.3,20],[0,-.7,0]);
+ box(g,stripe,[7.5,.3,5],[0,1.8,-10]);
+ for(let z=-10;z<=10;z+=1.5)for(const x of [-1.5,1.5])box(g,0x223344,[.3,.4,.5],[x*2.2,1.8,z]);
+ for(const [x,z] of [[-3.5,4],[3.5,4],[0,-10]]){
+  cyl(g,0x222222,.15,.15,2.5,[x,-3,z],null,6);
+  cyl(g,0x111111,.6,.6,.35,[x,-4.3,z],[0,0,P],10);
+ }
 }
 function wheels(g,zs,x,r){
  for(const s of [-x,x])for(const z of zs){cyl(g,0x161616,r,r,.8,[s,r,z],[0,0,P]);cyl(g,0x555a50,r*.45,r*.45,.9,[s,r,z],[0,0,P],8)}
 }
+// ===== ДЕТАЛЬНАЯ НАЗЕМНАЯ ТЕХНИКА =====
 function ground(g,type,d){
- const ru=d.t===0, c=ru?0x4d5c34:0x9a8a60, c2=ru?0x3a4528:0x7a6c48, mark=ru?0xd22222:0xf2c200;
+ const ru=d.t===0,c=ru?0x4d5c34:0x9a8a60,c2=ru?0x3a4528:0x7a6c48,mark=ru?0xd22222:0xf2c200;
  if(d.c==='tank'){
-  for(const x of [-2.2,2.2]){
-   box(g,0x1d1d1d,[1.1,1.5,9.4],[x,1,0]);box(g,c2,[1.3,.2,9.8],[x,1.95,0]);
-   for(let z=-3.6;z<4;z+=1.45)cyl(g,0x50554a,.65,.65,1.2,[x,.75,z],[0,0,P]);
+  // гусеницы
+  for(const x of [-2.1,2.1]){
+   box(g,0x0e0e0e,[1.1,1.6,8.5],[x,1.0,0]);
+   for(let z=-3.8;z<=3.8;z+=.75){
+    cyl(g,0x3a3a3a,.65,.65,1.15,[x,.85,z],[0,0,P],12);
+    cyl(g,0x555555,.3,.3,1.2,[x,.85,z],[0,0,P],8);
+   }
+   cyl(g,0x555555,.55,.55,1.15,[x,.85,4.2],[0,0,P],12);
+   cyl(g,0x555555,.55,.55,1.15,[x,.85,-4.2],[0,0,P],12);
+   box(g,c2,[1.25,.15,9.0],[x,2.0,0]);
+   box(g,c2,[.1,.8,8.5],[x+(x>0?.65:-.65),1.4,0]);
   }
-  box(g,c,[3.3,1.2,8.6],[0,1.8,0]);box(g,c,[3.2,.3,2.2],[0,2.1,-4.6],[.45,0,0]);
-  cyl(g,c,1.7,2.3,1.2,[0,3,.4],[0,0,0],ru?16:6);
-  cyl(g,c2,.28,.28,6.5,[0,3.1,-4.2],[P,0,0]);cyl(g,c2,.42,.42,1.2,[0,3.1,-4],[P,0,0]);
-  for(const x of [-.8,.8])cyl(g,c2,.5,.5,.35,[x,3.75,.7]);
-  cyl(g,0x111111,.05,.05,3,[1.3,5,1.8],[0,0,0],6);
-  if(ru)for(let x=-1.6;x<2;x+=.8)box(g,c2,[.7,.5,.6],[x,3.1,-1.5]);
-  box(g,mark,[.1,.5,1.6],[1.95,3,.8]);
+  box(g,c,[3.5,1.2,7.5],[0,1.2,0]);
+  box(g,c,[3.4,.4,6.5],[0,1.85,0]);
+  box(g,c,[3.3,.3,1.5],[0,1.6,-3.8],[.5,0,0]);
+  // башня
+  cyl(g,c,2.0,2.4,1.3,[0,2.7,.3],null,20);
+  cyl(g,0x333333,2.1,2.1,.2,[0,2.15,.3],null,20);
+  cyl(g,c2,.3,.28,6.5,[0,2.8,-4.2],[P,0,0],16);
+  cyl(g,c,.6,.6,.8,[0,2.8,-1.5],[P,0,0],12);
+  cyl(g,0x333333,.35,.38,.6,[0,2.8,-7.2],[P,0,0],16);
+  // люки
+  cyl(g,c,.55,.55,.4,[-.8,3.65,.8],null,12);
+  cyl(g,0x333333,.5,.5,.05,[-.8,3.88,.8],null,12);
+  cyl(g,c,.45,.45,.05,[.9,3.65,.5],null,12);
+  // дымовые гранатомёты
+  for(const x of [-1.5,1.5])for(const z of [.5,.9,1.3])cyl(g,0x333333,.1,.1,.5,[x,3.2,z],null,8);
+  cyl(g,0x222222,.03,.03,3.5,[1.3,5.3,1.5],null,6);
+  if(ru)for(let x=-1.5;x<=1.5;x+=.75){box(g,c2,[.6,.5,.6],[x,3.1,-1.5]);box(g,c2,[.5,.4,.5],[x*1.2,3.0,1.2])}
+  box(g,mark,[.1,.4,1.5],[1.9,3.0,.8]);
+  box(g,mark,[.6,.5,.1],[-1.8,1.8,-2.2]);
   return;
  }
  const car=d.c==='car';
- wheels(g,car?[-2.2,2.2]:[-3.8,-1.8,1.8,3.8],2,car?1.15:.95);
+ wheels(g,car?[-2.2,2.2]:[-3.8,-1.8,1.8,3.8],1.7,car?1.15:.95);
  box(g,c,[3.8,car?1.3:.8,car?6.6:10],[0,car?1.9:1.7,0]);
  const cz=car?.4:-3.6;
  box(g,c,[3.7,1.8,car?3.2:2.6],[0,car?3.4:3,cz]);
@@ -95,12 +144,26 @@ function ground(g,type,d){
  if(car){cyl(g,c2,.7,.7,.5,[0,4.5,.4]);cyl(g,0x111111,.12,.12,2.8,[0,4.9,-.8],[P,0,0],6)}
  if(d.c==='sam'){
   box(g,c2,[3,1,4],[0,2.6,1.6]);
-  const l=new THREE.Group();l.position.set(0,3.8,1.6);l.rotation.x=type==='s400'?1.35:.7;g.add(l);
-  const big=type==='s400';
-  for(const x of [-1.5,-.6,.6,1.5])cyl(l,0xc8ccb8,big?.42:.34,big?.42:.34,big?7:4.5,[x,0,-1],[P,0,0]);
-  if(type==='pantsir')for(const x of [-2.1,2.1])cyl(l,0x222222,.14,.14,5,[x,-.3,-2],[P,0,0],8);
-  box(g,0x667755,[2.8,1.8,.25],[0,6.4,-1.6]).name='dish';
-  cyl(g,c2,.2,.2,3,[0,4.6,-1.6]);
+  // РЛС
+  cyl(g,c2,.3,.3,1.5,[0,2.4,0],null,10);
+  const dishGroup=new THREE.Group();dishGroup.position.set(0,3.2,0);g.add(dishGroup);
+  dishGroup.rotation.x=.3;
+  const dish=mesh(dishGroup,new THREE.SphereGeometry(1.2,16,8,0,Math.PI*2,0,Math.PI/2),mat(0x667755,40),[0,0,0],[Math.PI,0,0]);
+  dish.scale.y=.4;dish.name='dish';
+  // пусковая
+  const l=new THREE.Group();l.position.set(0,4.5,1.5);l.rotation.x=type==='s400'?1.3:.75;g.add(l);
+  if(type==='pantsir'){
+   for(const x of [-1.8,-1.2,-.6,.6,1.2,1.8]){
+    cyl(l,0xd8d8c8,.18,.18,3.5,[x,0,-1.5],[P,0,0],8);
+    mesh(l,new THREE.ConeGeometry(.18,.5,8),mat(0xdddddd),[x,0,-3.3],[-P,0,0]);
+   }
+   for(const x of [-2.5,2.5])cyl(l,0x222222,.12,.12,4,[x,-.5,-2],[P,0,0],10);
+  }else{
+   for(const x of [-1.5,-.5,.5,1.5]){
+    cyl(l,0xc8ccb8,.4,.4,7,[x,0,-1],[P,0,0],14);
+    mesh(l,new THREE.ConeGeometry(.4,1,14),mat(0xdddddd),[x,0,-4.7],[-P,0,0]);
+   }
+  }
  }
  if(d.c==='bal'){
   box(g,c2,[3.6,1.4,6],[0,2.8,1.4]);
@@ -231,6 +294,24 @@ hud=()=>{
  const n=1+units.filter(u=>u.ctrl==='remote'&&!String(u.peer).startsWith('bot')).length;
  $('hud').textContent=$('hud').textContent.replace(/👥 \d+/,'👥 игроков: '+n);
 };
+// ===== Опциональная загрузка .glb из Blender =====
+// Если положить файлы в папку models/ с именами su57.glb и т.д. — они подгрузятся автоматически
+// (требуется GLTFLoader — раскомментируйте подключение в index.html)
+const MODEL_URLS={su57:'models/su57.glb',su35:'models/su35.glb',f35:'models/f35.glb',f16:'models/f16.glb',t90:'models/t90.glb',leo:'models/leo.glb'};
+if(typeof THREE.GLTFLoader!=='undefined'){
+ const gl=new THREE.GLTFLoader();
+ for(const [k,url] of Object.entries(MODEL_URLS)){
+  gl.load(url,g=>{
+   g.scene.rotation.order='YXZ';
+   g.scene.scale.setScalar(1);
+   g.scene.userData.dish=g.scene.getObjectByName('dish');
+   cache[k]=g.scene;
+   for(const u of units)if(u.type===k&&!u.falling){
+    // пересобрать модель в рантайме (только для новых юнитов)
+   }
+  },undefined,()=>{}); // молча игнорируем отсутствие файла
+ }
+}
 const link=document.createElement('button');
 link.textContent='🔗 Ссылка для друга';
 $('bJoin').after(link);
