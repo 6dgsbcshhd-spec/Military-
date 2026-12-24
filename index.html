@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Воздушная граница</title>
 <script type="text/plain" id="mods">
-// mods.js — модели, умные боты, сеть, эффекты. Подключать после основного скрипта.
+// mods.js — модели, умные боты, сеть, эффекты
 document.head.insertAdjacentHTML('beforeend','<style>@media(max-height:500px){#sand{top:8px;left:230px;width:290px}#sand>*{float:left}}</style>');
 (()=>{
 const P=Math.PI/2, cache={}, pm={};
@@ -45,6 +45,25 @@ function jet(g,type,d){
  }
  for(const x of [-5.5,5.5])cyl(g,mark,.9,.9,.05,[x,.2,1.6]);
  cyl(g,0x222222,.06,.06,2.5,[0,0,-11.8],[P,0,0],6);
+}
+function airliner(g,type,d){
+ const c=type==='miltrans'?0x6a6e5a:0xf0f0f8, stripe=type==='miltrans'?0x4a5a3a:0x2255aa;
+ // фюзеляж
+ body(g,c,[[0,-14],[2.5,-13],[3.5,-10],[3.8,-2],[3.8,6],[3,10],[1.5,13],[0,14]]);
+ // кабина
+ ball(g,0x223344,[1.2,1,2.2],[0,2.6,-11.5],150);
+ // крылья
+ wing(g,c,[[0,2],[7,0],[22,-4],[22,-5.5],[6,-3],[0,-4]],.4,-.2);
+ // хвост
+ wing(g,c,[[0,-12],[5,-14],[5,-15.5],[0,-15]],.25,.2);
+ wing(g,c,[[0,-13],[1.2,-16],[0,-17]],.2,3.5);
+ // двигатели
+ for(const x of [-8,-12,8,12]){cyl(g,0x444444,1.4,1.2,4,[x,-1,-2],[P,0,0],14);mesh(g,new THREE.CircleGeometry(.9,12),glow,[x,-1,-4.1])}
+ // полосы
+ box(g,stripe,[7.7,.4,20],[0,-.5,0]);
+ box(g,stripe,[7.7,.4,6],[0,1.5,-9]);
+ // шасси
+ for(const x of [-3,3]){cyl(g,0x222222,.15,.15,2,[x,-2,2],null,6);cyl(g,0x111111,.6,.6,.3,[x,-3.2,2],[0,0,P],10)}
 }
 function wheels(g,zs,x,r){
  for(const s of [-x,x])for(const z of zs){cyl(g,0x161616,r,r,.8,[s,r,z],[0,0,P]);cyl(g,0x555a50,r*.45,r*.45,.9,[s,r,z],[0,0,P],8)}
@@ -105,6 +124,7 @@ function build(type){
  if(d.c==='civ'||d.c==='fpv')return oldModel(type);
  const g=new THREE.Group();
  if(d.c==='jet'||d.c==='sdrone'){jet(g,type,d);if(d.c==='sdrone')g.scale.setScalar(.65)}
+ else if(d.c==='airliner'){airliner(g,type,d);if(type==='miltrans')g.scale.setScalar(1.2)}
  else if(d.c==='man')soldier(g,d);
  else ground(g,type,d);
  g.rotation.order='YXZ';return g;
@@ -119,7 +139,7 @@ const GND=[['t90','tigr'],['leo','humvee']];
 const wait={};
 bot=()=>{};
 function spawnBot(t,gnd){
- const list=(gnd?GND:AIR)[t], n=units.filter(u=>u.bot&&u.team===t&&air(u)!==gnd).length;
+ const list=(gnd?GND:AIR)[t],n=units.filter(u=>u.bot&&u.team===t&&air(u)!==gnd).length;
  const s=t?-1:1;
  const u=addUnit(list[n%list.length],t,V(R(-500,500),gnd?0:R(120,260),s*(gnd?R(250,420):R(800,1200))),'ai');
  u.bot=true;u.peer='bot'+myId+u.id;
@@ -128,21 +148,21 @@ const foes=u=>units.filter(o=>o.alive&&o.team===1-u.team&&D[o.type].c!=='man');
 const near=(u,l)=>l.sort((a,b)=>a.p.distanceTo(u.p)-b.p.distanceTo(u.p))[0];
 const hunted=u=>shots.find(s=>s.alive&&s.target===u&&s.p.distanceTo(u.p)<250);
 aiStep=(u,dt)=>{
- const c=D[u.type].c, fly=air(u), all=foes(u);
+ const c=D[u.type].c,fly=air(u),all=foes(u);
  u.think=(u.think||0)-dt;
  if(u.think<=0||!u.aim||!u.aim.alive){
   u.think=R(2,4);
   const same=all.filter(o=>air(o)===fly&&(!fly||o.p.y>10));
   u.aim=near(u,same.length?same:all);
  }
- const t=u.aim, goal=t?t.p.clone():V(0,150,0), dist=t?u.p.distanceTo(t.p):9999;
+ const t=u.aim,goal=t?t.p.clone():V(0,150,0),dist=t?u.p.distanceTo(t.p):9999;
  const danger=fly&&hunted(u);
  if(fly){
   if(danger&&c!=='fpv'){u.think=1;if(u.fl>0&&u.fcd<=0){u.fl-=3;u.fcd=2;decoy(u);send({t:'fl',id:u.peer})}}
   if(!(c==='fpv'&&dist<180))goal.y=Math.max(goal.y,100);
   if(Math.abs(u.p.x)>1500||Math.abs(u.p.z)>1600)goal.set(0,180,0);
  }
- const v=goal.sub(u.p), len=v.length()||1;
+ const v=goal.sub(u.p),len=v.length()||1;
  let dy=Math.atan2(-v.x,-v.z)-u.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
  if(fly){
   let dp=Math.asin(clamp(v.y/len,-1,1))-u.pitch;
@@ -151,17 +171,14 @@ aiStep=(u,dt)=>{
   if(c==='fpv'){u.v=40;if(t&&u.p.distanceTo(t.p)<9)kamikaze(u);return}
  }else{
   u.back=(u.back||0)-dt;
-  const old=u.p.clone(), drive=u.back>0?-1:(dist>130?1:0);
+  const old=u.p.clone(),drive=u.back>0?-1:(dist>130?1:0);
   steer(u,u.back>0?1:clamp(-dy*2,-1,1),drive,0,dt);
   if(drive&&Math.hypot(u.p.x-old.x,u.p.z-old.z)<.01)u.back=1.5;
  }
  if(!t||c==='fpv')return;
- const f=fwd(u), dir=t.p.clone().sub(u.p).normalize(), aim=f.dot(dir);
+ const f=fwd(u),dir=t.p.clone().sub(u.p).normalize(),aim=f.dot(dir);
  const muzzle=u.p.clone().add(V(0,fly?0:3.5,0)).addScaledVector(f,10);
- if(c==='tank'){
-  if(aim>.98&&dist<300&&u.cd<=0){u.cd=3;shoot('shell',muzzle,dir.multiplyScalar(260).add(V(0,5*dist/260,0)),u.team)}
-  return;
- }
+ if(c==='tank'){if(aim>.98&&dist<300&&u.cd<=0){u.cd=3;shoot('shell',muzzle,dir.multiplyScalar(260).add(V(0,5*dist/260,0)),u.team)}return}
  if(aim>.99&&dist<280&&u.cd<=0){u.cd=fly?.18:.3;shoot('bullet',muzzle,dir.clone().multiplyScalar(550),u.team)}
  if(fly&&air(t)&&aim>.9&&dist<650&&u.mcd<=0){
   u.mcd=R(6,10);shoot('missile',muzzle,f.multiplyScalar(220),u.team,t);
@@ -170,7 +187,7 @@ aiStep=(u,dt)=>{
 };
 samAI=(u,dt)=>{
  const d=D[u.type];if(u.m.userData.dish)u.m.userData.dish.rotation.y+=dt*3;
- if(!host()||(mode==='sand'&&!botsOn)||u.ctrl!=='none'||u.cd>0)return;
+ if(!host()||mode==='intercept'||u.ctrl!=='none'||u.cd>0)return;
  let tg=shots.find(s=>s.alive&&s.team!==u.team&&['missile','heavy','bal'].includes(s.kind)&&!s.locked&&s.p.distanceTo(u.p)<d.range);
  if(tg)tg.locked=Math.random()<.6;
  else tg=units.find(o=>o.team===1-u.team&&air(o)&&o.p.y>25&&o.p.distanceTo(u.p)<d.range*.6);
@@ -179,15 +196,12 @@ samAI=(u,dt)=>{
  shoot('sam',u.p.clone().add(V(0,8,0)),V(0,220,0),u.team,tg,{pk:d.pk});
  if(tg===me)say('🚨 По вам работает ПВО: '+d.n,2);
 };
-
-// мультиплеер с ботами
-const sent=new Map();
-let tick=0;
+const sent=new Map();let tick=0;
 setInterval(()=>{
- if(!flying||mode!=='war'||!host())return;
+ if(!flying||mode==='intercept'||!host())return;
  tick++;
  for(const t of [0,1])for(const g of [false,true]){
-  const need=g?(MOB?1:2):(MOB?2:4), key=t+'_'+g;
+  const need=g?(MOB?1:2):(MOB?2:4),key=t+'_'+g;
   if(units.filter(u=>u.bot&&u.team===t&&air(u)!==g).length>=need){wait[key]=tick+50;continue}
   if(tick>=(wait[key]||0)){spawnBot(t,g);wait[key]=tick+(tick<20?1:50)}
  }
@@ -217,8 +231,6 @@ hud=()=>{
  const n=1+units.filter(u=>u.ctrl==='remote'&&!String(u.peer).startsWith('bot')).length;
  $('hud').textContent=$('hud').textContent.replace(/👥 \d+/,'👥 игроков: '+n);
 };
-
-// приглашение по ссылке
 const link=document.createElement('button');
 link.textContent='🔗 Ссылка для друга';
 $('bJoin').after(link);
@@ -229,7 +241,8 @@ link.onclick=()=>{
 const room=new URLSearchParams(location.search).get('room');
 if(room){$('code').value=room;$('net').textContent='Выберите сторону и нажмите «Войти»'}
 })();
-// fx.js v2 — подключать ПОСЛЕДНИМ: после игры и дополнения
+
+// fx.js v2 — эффекты
 (()=>{
 const parts=[], q=MOB?.5:1;
 let last=performance.now(), frame=0, shake=0;
@@ -244,7 +257,6 @@ const FIRE=tex('rgba(255,245,200,1)','rgba(255,70,0,0)'),
  SMOKE=tex('rgba(70,66,62,.85)','rgba(50,50,50,0)'),
  WHITE=tex('rgba(255,255,255,.75)','rgba(255,255,255,0)');
 const ringGeo=new THREE.RingGeometry(.85,1,48), discGeo=new THREE.CircleGeometry(1,24);
-
 function add(obj,o){
  scene.add(obj);
  parts.push(Object.assign({obj,t:0,life:1,v:V(),g:0,drag:0,s:1,grow:0,op:1},o));
@@ -287,9 +299,7 @@ function blast(p,k){
  const d=cam.position.distanceTo(p);
  sound(d,k);shake=Math.min(4,shake+k*30/(d+20));
 }
-// все взрывы игры теперь идут сюда
 explode=(p,s=1)=>blast(p.clone(),s*2);
-// горящий остов или пожар на месте подбитой техники
 const oldHurt=hurt;
 hurt=(u,n)=>{
  const was=u.alive;oldHurt(u,n);
@@ -299,10 +309,8 @@ hurt=(u,n)=>{
  else for(let i=0;i<40*q;i++)
   puff(i%3?SMOKE:FIRE,u.p,{s:1,grow:i%3?3:.5,life:R(1,3),delay:i*.25/q,v:V(R(-1,1),R(4,8),R(-1,1))});
 };
-// старый дым из шариков убираем, ловушки оставляем
 const oldSpark=spark;
 spark=(p,c,...r)=>{if(c!==0xdddddd)oldSpark(p,c,...r)};
-// энергия самолёта (только в воздухе)
 const oldSteer=steer;
 steer=(u,a,b,c,dt)=>{
  oldSteer(u,a,b,c,dt);
@@ -314,7 +322,6 @@ steer=(u,a,b,c,dt)=>{
  u.p.addScaledVector(fwd(u),e*dt);
  if(e<-25)u.p.y+=(e+25)*1.5*dt;
 };
-// облака
 const cloud=new THREE.SpriteMaterial({map:WHITE,transparent:true,opacity:.55,depthWrite:false});
 for(let i=0;i<50*q;i++){
  const x=R(-2500,2500),y=R(330,520),z=R(-2500,2500);
@@ -333,7 +340,7 @@ function trails(){
  }
  for(const u of units){
   const c=D[u.type].c;
-  if(c!=='jet'&&c!=='sdrone')continue;
+  if(c!=='jet'&&c!=='sdrone'&&c!=='airliner')continue;
   const turn=Math.abs(u.yaw-(u.fxy??u.yaw));u.fxy=u.yaw;
   const at=(x,z)=>V(x,0,z).applyQuaternion(u.m.quaternion).add(u.p);
   if(turn>.01&&turn<1&&u.p.y>5)for(const x of [-8.5,8.5])puff(WHITE,at(x,3.6),{s:.7,grow:1,life:1});
