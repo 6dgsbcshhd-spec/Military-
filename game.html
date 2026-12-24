@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Воздушная граница</title>
+<title>ебля артема в жопу</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{overflow:hidden;background:#000;font-family:Arial;color:#fff;touch-action:none}
@@ -14,6 +14,7 @@ button{background:#e8a020;font-weight:bold;color:#000}
 #hud{left:10px;top:8px;font-size:14px;line-height:1.5;white-space:pre}
 #msg{top:22%;width:100%;text-align:center;font-size:18px;color:#ff6}
 #radar{right:8px;top:8px;border-radius:50%;background:#0208}
+#radar.aiming{pointer-events:auto;cursor:crosshair}
 #joy{position:fixed;left:20px;bottom:25px;width:130px;height:130px;border-radius:50%;background:#fff2;border:2px solid #fff5}
 #btns{position:fixed;right:8px;bottom:15px;width:222px;display:flex;flex-wrap:wrap-reverse;flex-direction:row-reverse}
 #btns button{width:66px;height:54px;margin:4px;font-size:12px;background:#000a;color:#fff;border:1px solid #fff6;touch-action:none}
@@ -22,11 +23,19 @@ button{background:#e8a020;font-weight:bold;color:#000}
 <body>
 <div id="menu">
 <h1>✈️ ВОЗДУШНАЯ ГРАНИЦА</h1><br>
-<select id="team"><option value="0">🔴 Красные</option><option value="1">🟡 Жёлтые</option></select><br>
-<select id="veh"></select><br><button id="bWar">⚔️ Война</button>
+<select id="team"><option value="0">🔴 Россия</option><option value="1">🟡 Украина</option></select><br>
+<select id="mode">
+<option value="war">⚔️ Выебать артема</option>
+<option value="sandbox">🧪 Песочница</option>
+<option value="intercept">✈️ Перехват</option>
+</select><br>
+<select id="veh"></select><br><button id="bWar">🚀 Начать игру</button>
 <h3>Мультиплеер</h3><input id="code" placeholder="код комнаты" maxlength="12"><br>
 <button id="bHost">Создать</button><button id="bJoin">Войти</button><p id="net"></p>
-<p>ПК: WASD, Shift/Ctrl — газ, Пробел, F, G, C, B, E, R</p>
+<p style="font-size:13px;opacity:.8">ПК: WASD, Shift/Ctrl — газ, Пробел, F, G, C, B, E, R<br>
+ПВО: держите Огонь для захвата, отпустите для пуска<br>
+Баллистика: B — режим радара, клик по радару, B — пуск<br>
+Истребитель: держите F для захвата, отпустите для пуска (короткое нажатие — пуск без захвата)</p>
 </div>
 <div id="hud"></div><div id="msg"></div><canvas id="radar" width="130" height="130"></canvas>
 <div id="joy"></div>
@@ -51,11 +60,13 @@ def('patriot','Patriot',1,'sam',140,12,1,{range:700,cd:5,pk:.8});
 def('nasams','NASAMS',1,'sam',140,15,1,{range:500,cd:3.5,pk:.75});
 def('isk','Искандер',0,'bal',120,18,1);def('himars','HIMARS',1,'bal',120,20,1);
 def('man','Боец',-1,'man',50,9,2.5);
-const air=u=>['jet','fpv','sdrone'].includes(D[u.type].c);
+def('airliner','Гражданский лайнер',2,'airliner',200,70,0.7);
+def('miltrans','Военный транспорт',2,'airliner',250,75,0.8);
+const air=u=>['jet','fpv','sdrone','airliner'].includes(D[u.type].c);
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8fc4ee);scene.fog=new THREE.Fog(0x8fc4ee,900,3200);
-const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,5000);
+scene.background=new THREE.Color(0x8fc4ee);scene.fog=new THREE.Fog(0x8fc4ee,900,4000);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,6000);
 const ren=new THREE.WebGLRenderer({antialias:!MOB});
 ren.setPixelRatio(Math.min(devicePixelRatio,MOB?1.25:2));ren.setSize(innerWidth,innerHeight);
 document.body.prepend(ren.domElement);
@@ -71,47 +82,123 @@ function model(type){
  g.rotation.order='YXZ';return g;
 }
 
-// мир: одинаковый у всех игроков
-let seed=7;const sr=()=>(seed=(seed*16807)%2147483647)/2147483647;
-part(scene,0x5d8a45,[7000,1,7000],[0,-.5,0]);part(scene,0xff3333,[5000,.4,5],[0,.3,0]);
-const builds=[],npcs=[];
-for(const s of [1,-1]){
- const cz=s*700;
- for(let i=-4;i<=4;i++)part(scene,0x333338,[14,.2,520],[i*70,.2,cz]);
- for(let j=-3;j<=3;j++)part(scene,0x333338,[580,.2,14],[0,.35,cz+j*70]);
- for(let i=-4;i<4;i++)for(let j=-3;j<3;j++){
-  const w=22+sr()*20,d=22+sr()*20,h=12+sr()*55,x=i*70+35,z=cz+j*70+35;
-  const m=part(scene,[0xffd9b0,0xc8d8e8,0xe8b0a0,0xd0d0c0][Math.floor(sr()*4)],[w,h,d],[x,h/2,z]);
-  builds.push({x,z,w,d,h,m,hp:100,alive:true});
- }
- for(let i=0;i<(MOB?8:20);i++){const g=new THREE.Group();g.position.set((i%9-4)*70+9,0,cz+R(-220,220));scene.add(g);npcs.push({g})}
- part(scene,0x555560,[60,.2,500],[s*480,.4,s*850]);
-}
-for(let i=0;i<(MOB?100:300);i++)part(scene,0x2f6b2f,[9,20,9],[(sr()<.5?-1:1)*(600+sr()*900),10,sr()*3000-1500]);
+// ===== Состояние =====
+let ac=null,units=[],shots=[],me=null,team=0,mode='war',pick='su57',score=[0,0];
+let flying=false,botsOn=true,deadT=0,msgT=0,peer=null,conns=[],isHost=false,netT=0,uid=1,samList=[];
+let lock={target:null,progress:0,confirmed:false,startTime:0};
+let ballAim={active:false,target:null};
+let spaceWasDown=false,fWasDown=false;
+let civ=null,civState='approach',civMsgT=0;
+const myId=Math.random().toString(36).slice(2,7),fx=[];
+const builds=[],cities=[],npcs=[];
 
-let ac,units=[],shots=[],me=null,team=0,mode='war',pick='su57',score=[0,0],flying=false,botsOn=true;
-let balCd=0,deadT=0,msgT=0,peer=null,conns=[],isHost=false,netT=0,uid=1,samList=[];
-const myId=Math.random().toString(36).slice(2,7), fx=[];
+// ===== Звук =====
+function sfx(freq,dur,vol,type='sine'){
+ if(!ac)return;
+ try{
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.value=freq;o.type=type;
+  g.gain.setValueAtTime(Math.min(.6,vol),ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+  o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur);
+ }catch(e){}
+}
+function sfxBoom(vol){
+ if(!ac)return;
+ try{
+  const n=Math.floor(ac.sampleRate*.6),buf=ac.createBuffer(1,n,ac.sampleRate),a=buf.getChannelData(0);
+  for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);
+  const src=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+  src.buffer=buf;f.type='lowpass';f.frequency.value=500;
+  g.gain.setValueAtTime(Math.min(.7,vol),ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+.6);
+  src.connect(f);f.connect(g);g.connect(ac.destination);src.start();
+ }catch(e){}
+}
+
 const say=(t,s=3)=>{$('msg').textContent=t;msgT=s};
 function spark(p,c,size,v,life,grav=0){
  const m=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:c}));
  m.position.copy(p);m.scale.setScalar(size);scene.add(m);fx.push({m,v,life,grav});
 }
-function explode(p){spark(p,0xff8a00,6,V(),.2)}
+function explode(p,scale=1){spark(p,0xff8a00,6*scale,V(),.2);sfxBoom(.4*scale)}
+
+// ===== Мир: 5 городов =====
+let seed=7;const sr=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function makeCity(name,cx,cz,teamIdx){
+ const c={name,x:cx,z:cz,team:teamIdx,builds:[],npcs:[]};
+ part(scene,teamIdx?0x8a8050:0x4d6b3a,[420,.3,420],[cx,.05,cz]);
+ for(let i=-3;i<=3;i++){
+  part(scene,0x3a3a3a,[6,.35,320],[cx+i*50,.1,cz]);
+  part(scene,0x3a3a3a,[320,.35,6],[cx,.15,cz+i*50]);
+ }
+ for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+  if(i===0&&j===0)continue;
+  if(Math.random()<.35)continue;
+  const w=16+Math.random()*14,d=16+Math.random()*14,h=12+Math.random()*55;
+  const bx=cx+i*50+(Math.random()-.5)*8,bz=cz+j*50+(Math.random()-.5)*8;
+  const col=[0xffd9b0,0xc8d8e8,0xe8b0a0,0xd0d0c0,0xa8b8c8][Math.floor(Math.random()*5)];
+  const m=part(scene,col,[w,h,d],[bx,h/2,bz]);
+  const b={x:bx,z:bz,w,d,h,m,hp:120,alive:true,city:c};
+  c.builds.push(b);builds.push(b);
+ }
+ for(let i=0;i<(MOB?6:12);i++){
+  const g=new THREE.Group();
+  part(g,0x334455,[.4,1.2,.4],[0,.6,0]);
+  part(g,0xddbb99,[.35,.35,.35],[0,1.4,0]);
+  part(g,0x222222,[.5,.15,.5],[0,1.6,0]);
+  const a=Math.random()*6.28;
+  g.position.set(cx+Math.cos(a)*R(20,100),0,cz+Math.sin(a)*R(20,100));
+  scene.add(g);
+  c.npcs.push({g,x:g.position.x,z:g.position.z,ang:Math.random()*6.28,sp:R(2,4),cx,cz});
+ }
+ cities.push(c);return c;
+}
+function buildWorld(){
+ part(scene,0x5d8a45,[8000,1,8000],[0,-.5,0]);
+ part(scene,0xff3333,[6000,.4,8],[0,.3,0]);
+ // 3 красных + 2 жёлтых
+ makeCity('Красный-Север',-900,1300,0);
+ makeCity('Красный-Центр',0,1100,0);
+ makeCity('Красный-Восток',900,1300,0);
+ makeCity('Жёлтый-Запад',-700,-1200,1);
+ makeCity('Жёлтый-Восток',700,-1200,1);
+ for(let i=0;i<(MOB?80:200);i++){
+  const x=R(-3000,3000),z=R(-3000,3000);
+  if(cities.some(c=>Math.hypot(c.x-x,c.z-z)<250))continue;
+  if(Math.abs(z)<50)continue;
+  part(scene,0x2f6b2f,[7,16,7],[x,8,z]);
+ }
+}
+buildWorld();
 
 function addUnit(type,t,pos,ctrl='none',yaw=t===1?Math.PI:0){
  const d=D[type],m=model(type);m.position.copy(pos);m.rotation.y=yaw;scene.add(m);
- const u={type,team:t,m,p:m.position,hp:d.hp,yaw,pitch:0,v:pos.y>10?d.sp*.7:0,ctrl,alive:true,cd:0,mcd:0,hcd:0,fcd:0,mis:8,heavy:2,fl:30,t:0,id:uid++};
+ const u={type,team:t,m,p:m.position,hp:d.hp,yaw,pitch:0,v:pos.y>10?d.sp*.7:0,ctrl,alive:true,
+  cd:0,mcd:0,hcd:0,fcd:0,mis:8,heavy:2,fl:30,t:0,id:uid++};
  units.push(u);return u;
 }
 const remove=u=>{scene.remove(u.m);units=units.filter(x=>x!==u)};
+
 function setup(){
  for(const t of [0,1]){
   const s=t?-1:1;
   (t?['patriot','nasams','patriot','nasams']:['pantsir','s400','pantsir','s400']).forEach((k,i)=>{
-   const u=addUnit(k,t,V((i-1.5)*230,0,s*(i%2?330:1080)));u.sam=samList.length;samList.push(u)});
-  addUnit(t?'himars':'isk',t,V(-380,0,s*950));addUnit(t?'leo':'t90',t,V(400,0,s*600));
-  addUnit(t?'humvee':'tigr',t,V(435,0,s*640));addUnit(t?'f16':'su35',t,V(s*480,2,s*800));
+   const u=addUnit(k,t,V((i-1.5)*230,0,s*(i%2?330:1080)));
+   u.sam=samList.length;samList.push(u);
+  });
+  addUnit(t?'himars':'isk',t,V(-380,0,s*950));
+  addUnit(t?'leo':'t90',t,V(400,0,s*600));
+  addUnit(t?'humvee':'tigr',t,V(435,0,s*640));
+  addUnit(t?'f16':'su35',t,V(s*480,2,s*800));
+ }
+ if(mode==='intercept'){
+  const s=team?-1:1;
+  civ=addUnit('airliner',2,V(team?-2500:2500,R(200,300),team?2500:-2500),'none',team?Math.PI:0);
+  civ.civilian=true;
+  civ.v=D.airliner.sp*.8;
+  civState='approach';
+  say('📡 Гражданский борт приближается к границе',5);
  }
 }
 function spawnMe(){
@@ -138,22 +225,25 @@ function shoot(kind,pos,vel,t,target,extra={}){
  else{const k=kind==='bal'?2:kind==='heavy'?1.5:1;part(m,0xeeeeee,[.6*k,.6*k,4*k],[0,0,0])}
  m.position.copy(pos);scene.add(m);
  const s=Object.assign({kind,m,p:m.position,v:vel,team:t,target,alive:true,sid:myId+uid++,remote:false,
-  life:{bullet:1.6,shell:4,sam:7,missile:8,heavy:12,bal:30}[kind],dmg:{bullet:8,shell:90,sam:90,missile:80,heavy:220,bal:320}[kind]},extra);
+  life:{bullet:1.6,shell:4,sam:7,missile:8,heavy:12,bal:30}[kind],
+  dmg:{bullet:8,shell:90,sam:90,missile:80,heavy:220,bal:320}[kind]},extra);
  shots.push(s);
  if(!s.remote)send({t:'f',kind,p:pos.toArray(),v:vel.toArray(),team:t,sid:s.sid,tg:target&&target.peer,from:s.from&&s.from.toArray(),to:s.to&&s.to.toArray()});
  return s;
 }
 function endShot(s){s.alive=false;scene.remove(s.m)}
-function ballistic(u){
- const e=units.find(o=>o.alive&&o.team!==u.team&&!air(o)),b=builds.find(b=>b.alive&&(b.z>0)===(u.team===1));
- if(!e&&!b)return;
- const from=u.p.clone().add(V(0,8,0)),to=e?e.p.clone():V(b.x,5,b.z);
- shoot('bal',from,V(0,1,0),u.team,null,{from,to,k:0});say('🎯 Пуск баллистической ракеты!');
+function ballistic(u,targetX,targetZ){
+ const from=u.p.clone().add(V(0,8,0));
+ const to=V(targetX,5,targetZ);
+ shoot('bal',from,V(0,1,0),u.team,null,{from,to,k:0});
+ say('🎯 Пуск баллистической ракеты!');
+ sfx(120,.5,.4,'sawtooth');
 }
 function decoy(u){
  let last;
  for(let i=0;i<8;i++){spark(u.p,0xfff2aa,1.2,V(R(-20,20),R(-25,0),R(-20,20)),2.5,8);last=fx[fx.length-1]}
  for(const s of shots)if(s.target===u&&Math.random()<.75){s.target={p:last.m.position,alive:true};s.life=Math.min(s.life,2)}
+ sfx(400,.3,.2,'triangle');
 }
 function damage(u,n){
  if(!u.alive)return;
@@ -164,8 +254,18 @@ function damage(u,n){
 function hurt(u,n){
  if(!u.alive)return;
  u.hp-=n;if(u.hp>0)return;
+ const c=D[u.type].c;
+ if((c==='jet'||c==='sdrone'||c==='airliner')&&u.p.y>15&&!u.falling){
+  u.falling=true;u.alive=false;
+  u.spin={x:R(-3,3),y:R(-2,2),z:R(-3,3)};
+  u.fallSpeed=0;
+  if(u===me){say('💥 Самолёт подбит!');deadT=4;sfxBoom(.8)}
+  else sfxBoom(.5);
+  return;
+ }
  u.alive=false;explode(u.p.clone().add(V(0,2,0)),1.5);remove(u);
  if(u===me){say('💥 Техника уничтожена');deadT=3}
+ sfxBoom(.6);
 }
 function wreck(b,sync=true){
  if(!b.alive)return;b.alive=false;explode(V(b.x,b.h*.6,b.z),2);
@@ -183,6 +283,7 @@ function detonate(s,p){
 }
 function credit(u,s){const was=u.alive;damage(u,s.dmg);if(was&&!u.alive)score[s.team]+=10}
 
+// ===== Ввод =====
 const keys={};let jx=0,jy=0;
 onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(flying)e.preventDefault();keys[e.code]=true;if(!e.repeat)tap(e.code)};
 onkeyup=e=>keys[e.code]=false;
@@ -191,6 +292,17 @@ for(const b of document.querySelectorAll('#btns button')){
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;tap(k)};
  b.onpointerup=b.onpointercancel=()=>keys[k]=false;
 }
+const radarEl=$('radar');
+radarEl.onpointerdown=e=>{
+ if(!ballAim.active)return;
+ e.preventDefault();
+ const r=radarEl.getBoundingClientRect();
+ const px=(e.clientX-r.left-65)/65, pz=(e.clientY-r.top-65)/65;
+ const wx=me.p.x+px*1000, wz=me.p.z+pz*1000;
+ ballAim.target={x:wx,z:wz};
+ say('Цель выбрана — нажмите Баллист. для пуска');
+ sfx(1000,.1,.2);
+};
 const joy=$('joy');
 function jmove(e){const r=joy.getBoundingClientRect();jx=clamp((e.clientX-r.left-65)/50,-1,1);jy=clamp((e.clientY-r.top-65)/50,-1,1)}
 joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);jmove(e)};
@@ -198,7 +310,7 @@ joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))jmove(e)};
 joy.onpointerup=joy.onpointercancel=()=>jx=jy=0;
 function tap(k){
  if(!flying)return;
- if(k==='KeyR'){if(me.alive)me.type==='man'?remove(me):me.ctrl='none';deadT=0;spawnMe()}
+ if(k==='KeyR'){if(me.alive)me.type==='man'?remove(me):me.ctrl='none';deadT=0;spawnMe();return}
  if(!me.alive)return;
  if(k==='KeyE'){
   if(me.type==='man'){
@@ -206,11 +318,19 @@ function tap(k){
    if(v){remove(me);me=v;me.ctrl='player'}else say('Подойдите ближе к своей технике');
   }else if(me.p.y<10){me.ctrl='none';me=addUnit('man',me.team,me.p.clone().add(V(8,0,0)),'player',me.yaw)}
  }
- if(k==='KeyB'&&balCd<=0){const l=units.find(u=>u.team===me.team&&D[u.type].c==='bal');if(l){ballistic(l);balCd=20}}
+ if(k==='KeyB'&&D[me.type].c==='bal'){
+  if(!ballAim.active){
+   ballAim.active=true;ballAim.target=null;radarEl.classList.add('aiming');
+   say('Кликните по радару для выбора цели');sfx(800,.1,.2);
+  }else if(ballAim.target){
+   ballistic(me,ballAim.target.x,ballAim.target.z);
+   ballAim.active=false;ballAim.target=null;radarEl.classList.remove('aiming');
+  }
+ }
 }
 function steer(u,tx,ty,gas,dt){
  const d=D[u.type],c=d.c;
- if(c==='jet'||c==='sdrone'){
+ if(c==='jet'||c==='sdrone'||c==='airliner'){
   const low=u.p.y<=2.1;
   u.v=clamp(u.v+gas*60*dt,low?0:d.sp*.35,d.sp*(gas>0?1.3:1));
   if(!low&&!gas)u.v+=(d.sp*.7-u.v)*dt*.5;
@@ -228,39 +348,96 @@ function steer(u,tx,ty,gas,dt){
   if(!hitBuild(x,1,z)){u.p.x=x;u.p.z=z}
   u.p.y=0;
  }
- u.p.x=clamp(u.p.x,-2000,2000);u.p.z=clamp(u.p.z,-2000,2000);u.p.y=Math.min(u.p.y,700);
+ u.p.x=clamp(u.p.x,-3500,3500);u.p.z=clamp(u.p.z,-3500,3500);u.p.y=Math.min(u.p.y,700);
 }
 const hitBuild=(x,y,z)=>builds.find(b=>b.alive&&y<b.h&&Math.abs(x-b.x)<b.w/2+1&&Math.abs(z-b.z)<b.d/2+1);
 function crash(u){
- if(!air(u))return;
+ if(!air(u)||D[u.type].c==='airliner')return;
  const b=hitBuild(u.p.x,u.p.y,u.p.z),fpv=D[u.type].c==='fpv';
  if(!b&&!(fpv?u.p.y<=.6&&u.pitch<-.2:u.p.y<2&&(u.pitch<-.15||u.v<0)))return;
  if(fpv)return kamikaze(u);
  if(b)wreck(b);
- u.alive=false;explode(u.p,2);remove(u);if(u===me)deadT=3;
+ hurt(u,9999);
+ if(!u.falling){u.alive=false;explode(u.p,2);remove(u);if(u===me)deadT=3}
 }
 function kamikaze(u){
  detonate(shoot('shell',u.p.clone(),V(0,-1,0),u.team,null),u.p.clone());
  u.alive=false;remove(u);if(u===me)deadT=2;
 }
-function weapons(u){
+
+// ===== Оружие с системой захвата =====
+function weapons(u,dt){
  const c=D[u.type].c,f=fwd(u),jet=c==='jet'||c==='sdrone';
  const nose=u.p.clone().add(V(0,jet?0:3.5,0)).addScaledVector(f,10);
+
+ // ===== ПВО: удержание Огня = захват, отпускание = пуск =====
+ if(c==='sam'){
+  if(keys.Space){
+   if(!lock.target||!lock.target.alive){
+    lock.target=findTarget(u,800,-1,o=>o.kind?true:air(o)&&o.p.y>5);
+    lock.progress=0;lock.confirmed=false;lock.startTime=performance.now();
+   }
+   if(lock.target){
+    lock.progress=Math.min(1,lock.progress+dt*0.7);
+    if(lock.progress>=1&&!lock.confirmed){
+     lock.confirmed=true;
+     say('🎯 Цель захвачена! Отпустите Огонь для пуска',2.5);
+     sfx(1400,.3,.3);
+    }
+   }
+  }else{
+   if(lock.confirmed&&lock.target&&u.mis>0&&u.cd<=0){
+    u.mis--;u.cd=1;
+    shoot('sam',nose,lock.target.p.clone().sub(nose).normalize().multiplyScalar(200),u.team,lock.target,{pk:.85});
+    sfx(300,.4,.4,'sawtooth');
+   }
+   lock={target:null,progress:0,confirmed:false,startTime:0};
+  }
+  return;
+ }
+ if(c==='bal')return;
+
+ // ===== Обычное оружие =====
  if(keys.Space&&u.cd<=0){
   if(c==='fpv')return kamikaze(u);
-  if(c==='tank'){u.cd=2;shoot('shell',nose,f.clone().multiplyScalar(260).add(V(0,8,0)),u.team)}
-  else if(c!=='bal'){u.cd=.1;shoot('bullet',nose,f.clone().multiplyScalar(500+u.v),u.team)}
+  if(c==='tank'){u.cd=2;shoot('shell',nose,f.clone().multiplyScalar(260).add(V(0,8,0)),u.team);sfx(150,.3,.4,'sawtooth')}
+  else if(c!=='bal'){u.cd=.1;shoot('bullet',nose,f.clone().multiplyScalar(500+u.v),u.team);sfx(200,.04,.15,'square')}
  }
- if(keys.KeyF&&u.mcd<=0&&(jet||c==='sam')&&u.mis>0){
-  const sam=c==='sam',tg=findTarget(u,900,sam?-1:.75,o=>o.kind?true:air(o)&&o.p.y>5);
-  u.mcd=1;u.mis--;shoot(sam?'sam':'missile',nose,(sam?V(0,1,0):f.clone()).multiplyScalar(200),u.team,tg);
+
+ // ===== Ракеты истребителя с захватом =====
+ if(jet||c==='sam'){
+  if(keys.KeyF&&!fWasDown){
+   lock.target=findTarget(u,900,.75,o=>o.kind?true:air(o)&&o.p.y>5);
+   lock.progress=0;lock.confirmed=false;lock.startTime=performance.now();
+  }
+  if(keys.KeyF&&lock.target&&lock.progress<1){
+   lock.progress=Math.min(1,lock.progress+dt*0.9);
+   if(lock.progress>=1&&!lock.confirmed){
+    lock.confirmed=true;say('🎯 Ракета захватила цель');sfx(1400,.2,.3);
+   }
+  }
+  if(!keys.KeyF&&fWasDown){
+   if(u.mis>0&&u.mcd<=0){
+    const held=performance.now()-(lock.startTime||0);
+    if(lock.confirmed||held<250||!lock.target){
+     u.mis--;u.mcd=1;
+     shoot('missile',nose,f.clone().multiplyScalar(200),u.team,lock.target);
+     sfx(300,.4,.4,'sawtooth');
+    }
+   }
+   lock={target:null,progress:0,confirmed:false,startTime:0};
+  }
+  fWasDown=keys.KeyF;
  }
  if(keys.KeyG&&u.hcd<=0&&c==='jet'&&u.heavy>0){
   u.hcd=3;u.heavy--;
   shoot('heavy',nose,f.clone().multiplyScalar(240),u.team,findTarget(u,1800,.8,o=>!o.kind&&!air(o)));
+  sfx(250,.3,.3,'sawtooth');
  }
  if(keys.KeyC&&jet&&u.fl>0&&u.fcd<=0){u.fl-=3;u.fcd=1;decoy(u);send({t:'fl'})}
 }
+
+// ===== Снаряды =====
 const line=new THREE.Line3(),near=V();
 function updateShots(dt){
  for(const s of shots){
@@ -295,7 +472,7 @@ function updateShots(dt){
  shots=shots.filter(s=>s.alive);
 }
 
-// мультиплеер
+// ===== Мультиплеер =====
 function send(o,skip){o.id=o.id||myId;for(const c of conns)if(c!==skip&&c.open)c.send(o)}
 const remote=id=>units.find(u=>u.peer===id);
 function onData(o,c){
@@ -333,56 +510,136 @@ function net(host){
   else{const c=peer.connect('airborder-'+code,{reliable:true});c.on('open',()=>{wire(c);start()})}
  });
 }
-const menuList=()=>{const s=$('veh');s.innerHTML='';for(const k in D)if(D[k].t===+$('team').value||k==='man')s.add(new Option(D[k].n,k))};
+const menuList=()=>{
+ const s=$('veh');s.innerHTML='';
+ const t=+$('team').value;
+ for(const k in D)if((D[k].t===t||k==='man')&&D[k].t!==2)s.add(new Option(D[k].n,k));
+};
 $('team').onchange=menuList;menuList();
 function start(){
  if(flying)return;
- team=+$('team').value;pick=$('veh').value;flying=true;
+ team=+$('team').value;pick=$('veh').value;mode=$('mode').value;
+ flying=true;
  ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
- $('menu').style.display='none';setup();spawnMe();say('Защитите границу!',4);
+ $('menu').style.display='none';setup();spawnMe();
+ const names={war:'⚔️ Защитите границу!',sandbox:'🧪 Песочница — взрывайте всё!',intercept:'✈️ Перехват нарушителя границы'};
+ say(names[mode]||mode,4);sfx(600,.2,.3);
 }
 $('bWar').onclick=()=>{if(peer){peer.destroy();peer=null;conns=[]}start()};
 $('bHost').onclick=()=>net(true);$('bJoin').onclick=()=>net(false);
+
+// ===== HUD =====
 const rc=$('radar').getContext('2d');
 function hud(){
  rc.clearRect(0,0,130,130);
+ rc.strokeStyle='#3a5a3a';rc.lineWidth=1;
+ rc.beginPath();rc.arc(65,65,60,0,6.28);rc.stroke();
+ rc.beginPath();rc.arc(65,65,30,0,6.28);rc.stroke();
+ rc.beginPath();rc.moveTo(65,5);rc.lineTo(65,125);rc.stroke();
+ rc.beginPath();rc.moveTo(5,65);rc.lineTo(125,65);rc.stroke();
+
  for(const o of units.concat(shots.filter(s=>s.kind!=='bullet'))){
   const x=(o.p.x-me.p.x)/20,z=(o.p.z-me.p.z)/20,a=me.yaw;
-  rc.fillStyle=o.kind?'#f0f':o===me?'#fff':o.team?'#fd0':'#f44';
-  rc.fillRect(63+x*Math.cos(a)-z*Math.sin(a),63+x*Math.sin(a)+z*Math.cos(a),4,4);
+  const rx=63+x*Math.cos(a)-z*Math.sin(a),rz=63+x*Math.sin(a)+z*Math.cos(a);
+  let col;
+  if(o.kind)col='#f0f';
+  else if(o===me)col='#fff';
+  else if(o.team===2)col='#0f0';
+  else if(o.team===me.team)col='#0af';
+  else col='#f44';
+  if(o===lock.target)col='#ff0';
+  rc.fillStyle=col;
+  rc.fillRect(rx-2,rz-2,o===lock.target?6:4,o===lock.target?6:4);
  }
- $('hud').textContent=`${D[me.type].n}\n❤ ${Math.max(0,Math.round(me.hp))}  ⚡ ${Math.round(me.v*5)} км/ч  ⬆ ${Math.round(me.p.y)} м\n🚀 ${me.mis}  ☄️ ${me.heavy}  ✨ ${me.fl}\n🔴 ${score[0]} : ${score[1]} 🟡${peer?'\n👥 1':''}`;
+ if(ballAim.active){rc.strokeStyle='#ff0';rc.lineWidth=2;rc.strokeRect(5,5,120,120)}
+ let lockTxt='';
+ if(lock.target&&lock.progress>0){
+  const pct=Math.round(lock.progress*100);
+  lockTxt=lock.confirmed?'\n🎯 ЗАХВАЧЕНО':`\n🔒 Захват: ${pct}%`;
+ }
+ $('hud').textContent=
+  `${D[me.type].n}\n❤ ${Math.max(0,Math.round(me.hp))}  ⚡ ${Math.round(me.v*5)} км/ч  ⬆ ${Math.round(me.p.y)} м\n`+
+  `🚀 ${me.mis}  ☄️ ${me.heavy}  ✨ ${me.fl}\n`+
+  `🔴 ${score[0]} : ${score[1]} 🟡`+(peer?'\n👥 1':'')+lockTxt+
+  (ballAim.active?'\n🎯 Наведите на радаре':'');
+ if(ballAim.active&&ballAim.target){
+  const x=(ballAim.target.x-me.p.x)/20,z=(ballAim.target.z-me.p.z)/20,a=me.yaw;
+  const rx=63+x*Math.cos(a)-z*Math.sin(a),rz=63+x*Math.sin(a)+z*Math.cos(a);
+  rc.strokeStyle='#ff0';rc.lineWidth=2;
+  rc.beginPath();rc.arc(rx,rz,6,0,6.28);rc.stroke();
+ }
 }
+
+// ===== Цикл =====
 let last=performance.now();
 function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min((now-last)/1000,.05);last=now;
  if(flying){
-  balCd-=dt;
   for(const u of [...units]){
+   // Падающие самолёты
+   if(u.falling){
+    u.fallSpeed+=80*dt;u.p.y-=u.fallSpeed*dt;
+    u.m.rotation.x+=u.spin.x*dt;u.m.rotation.y+=u.spin.y*dt;u.m.rotation.z+=u.spin.z*dt;
+    if(Math.random()<.3)spark(u.p,0xff6600,1.5,V(R(-2,2),R(0,3),R(-2,2)),.8);
+    if(u.p.y<=2){explode(u.p,3);sfxBoom(.7);remove(u)}
+    continue;
+   }
    if(!u.alive)continue;
    u.cd-=dt;u.mcd-=dt;u.hcd-=dt;u.fcd-=dt;
    if(u.ctrl==='player'){
     const tx=clamp(jx+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1);
     const ty=clamp(-jy+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),-1,1);
     steer(u,tx,ty,(keys.ShiftLeft?1:0)-(keys.ControlLeft?1:0),dt);
-    weapons(u);
+    weapons(u,dt);
     u.t+=dt;if(u.t>12){u.t=0;u.mis=Math.min(8,u.mis+2);u.heavy=Math.min(2,u.heavy+1);u.fl=Math.min(30,u.fl+6)}
     if(u.alive)crash(u);
    }else if(u.ctrl==='remote'){u.p.lerp(u.goal,Math.min(1,dt*10));if(now-u.seen>5000)remove(u)}
    else if(u.ctrl==='ai'){aiStep(u,dt);if(u.alive)crash(u)}
+   else if(u.civilian){
+    // Гражданский борт летит сам
+    u.v=D.airliner.sp*.8;
+    u.m.rotation.set(0,u.yaw,0);
+    u.p.addScaledVector(fwd(u),u.v*dt);
+    u.p.y+= (220-u.p.y)*dt*.5;
+    if(civState==='agree')u.yaw+=dt*.3;
+   }
    if(u.alive&&D[u.type].c==='sam')samAI(u,dt);
   }
   updateShots(dt);
   if(deadT>0){deadT-=dt;if(deadT<=0)spawnMe()}
+  // Перехват: диалог
+  if(mode==='intercept'&&civ&&civ.alive&&me&&me.alive&&D[me.type].c==='jet'){
+   const d=civ.p.distanceTo(me.p);
+   if(d<600&&civState==='approach'){
+    civState='warned';civMsgT=5;
+    say('📻 "'+D[me.type].n+'": Вы приближаетесь к границе! Развернитесь или будете уничтожены!',5);
+    sfx(900,.3,.3,'triangle');
+   }
+   if(civMsgT>0){
+    civMsgT-=dt;
+    if(civMsgT<=0){
+     civState=Math.random()<.5?'agree':'ignore';
+     if(civState==='agree')say('📻 Нарушитель качает крыльями и разворачивается',4);
+     else say('📻 Нарушитель игнорирует предупреждение!',4);
+    }
+   }
+  }
+  // НПС ходят
+  for(const c of cities)for(const n of c.npcs){
+   n.x+=Math.sin(n.ang)*n.sp*dt;n.z+=Math.cos(n.ang)*n.sp*dt;
+   if(Math.hypot(n.x-c.cx,n.z-c.cz)>140)n.ang+=Math.PI*.5;
+   n.g.position.set(n.x,0,n.z);n.g.rotation.y=n.ang;
+  }
   netT-=dt;
   if(peer&&netT<0){netT=.06;send({t:'s',type:me.type,team:me.team,alive:me.alive,p:me.p.toArray(),r:[me.m.rotation.x,me.m.rotation.y,me.m.rotation.z]})}
   const c=D[me.type].c,k=c==='man'?14:c==='fpv'?12:30;
   const f=V(-Math.sin(me.yaw)*Math.cos(me.pitch),Math.sin(me.pitch),-Math.cos(me.yaw)*Math.cos(me.pitch));
   const want=me.p.clone().addScaledVector(f,-k).add(V(0,k*.35,0));want.y=Math.max(3,want.y);
-  cam.position.lerp(want,Math.min(1,dt*8));cam.lookAt(me.p.clone().addScaledVector(f,30).add(V(0,4,0)));
+  cam.position.lerp(want,Math.min(1,dt*8));
+  cam.lookAt(me.p.clone().addScaledVector(f,30).add(V(0,4,0)));
   hud();
- }else cam.position.set(0,300,1300),cam.lookAt(0,0,600);
+ }else{cam.position.set(0,300,1300);cam.lookAt(0,0,600)}
  for(let i=fx.length-1;i>=0;i--){
   const e=fx[i];e.life-=dt;e.v.y-=e.grav*dt;e.m.position.addScaledVector(e.v,dt);
   if(e.life<=0){scene.remove(e.m);e.m.material.dispose();fx.splice(i,1)}
